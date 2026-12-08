@@ -67,21 +67,25 @@ npm run test:report
 `.github/workflows/api-tests.yml` runs `npm ci`, `npm run typecheck` and `npm test`:
 
 - on every **pull request**, so the suite runs before merge;
+- on every **push to `master`** (i.e. after each merge);
 - **manually**, from the Actions tab (*API tests* → *Run workflow*).
 
-There is no schedule. The HTML report is uploaded as the `playwright-report` artifact.
+There is no schedule. Every run uploads the HTML report as the `playwright-report` artifact. Runs on `master` also
+publish it to GitHub Pages, even when tests fail: **https://leindecker.github.io/gorest-api-test/** (always the
+latest `master` run; each deploy replaces the previous one).
 
 Setup in the GitHub repository:
 
 1. **Settings → Secrets and variables → Actions → New repository secret**: `GOREST_TOKEN` with your token.
 2. To block merging when the tests fail: **Settings → Branches** (or **Rules → Rulesets**) on `master`, require a pull
    request and the status check **Typecheck and API tests**.
+3. **Settings → Pages → Build and deployment → Source**: **GitHub Actions**.
 
 ## Structure
 
 ```
 ├── .github/workflows/
-│   └── api-tests.yml        # CI: pull requests + manual run
+│   └── api-tests.yml        # CI: PRs, master pushes, manual run; report on Pages
 ├── playwright.config.ts     # baseURL, headers, reporters, .env loading
 ├── dtos/
 │   └── user.dto.ts          # request/response types for users

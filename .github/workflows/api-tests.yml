@@ -3,6 +3,9 @@ name: API tests
 on:
   # Runs on every pull request (opened, new commits, reopened) so the suite passes before merge.
   pull_request:
+  # Every merge into master re-runs the suite and publishes the report to GitHub Pages.
+  push:
+    branches: [master]
   # Manual run from the Actions tab (or `gh workflow run api-tests.yml`).
   workflow_dispatch:
 
@@ -11,7 +14,8 @@ permissions:
 
 concurrency:
   group: api-tests-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Superseded PR runs are cancelled; master runs always finish so every merge gets its report.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -48,3 +52,32 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+      # Pages only accepts deployments from master, so the site always shows master's latest report.
+      - name: Upload report for GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: playwright-report/
+
+  deploy-report:
+    name: Publish report to GitHub Pages
+    needs: test
+    # Runs even when tests fail: a failing report is the one worth reading.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

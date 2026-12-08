@@ -35,8 +35,9 @@ header; `DELETE /users/{id}` returns 204. Spec at `https://gorest.co.in/public/v
 If the real response diverges from this, tell the user before changing the schema.
 
 ## CI
-`.github/workflows/api-tests.yml`: runs on `pull_request` and `workflow_dispatch` only (**no schedule**). Needs the
-repository secret `GOREST_TOKEN`. Uploads `playwright-report/` as an artifact.
+`.github/workflows/api-tests.yml`: runs on `pull_request`, `push` to `master` and `workflow_dispatch` (**no
+schedule**). Needs the repository secret `GOREST_TOKEN`. Uploads `playwright-report/` as an artifact; `master` runs
+also deploy it to GitHub Pages (https://leindecker.github.io/gorest-api-test/, Pages source: GitHub Actions).
 
 ## Rules
 - Everything in English: code, test titles, messages and docs.
