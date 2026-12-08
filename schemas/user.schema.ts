@@ -1,47 +1,26 @@
-import Ajv, { type JSONSchemaType } from 'ajv';
-import addFormats from 'ajv-formats';
+import type { JSONSchemaType } from 'ajv';
+import type { UserResponseDto, UsersListResponseDto } from '../dtos/user.dto';
+import { ajv } from './ajv';
 
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  status: 'active' | 'inactive';
-  read_only: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface UsersMeta {
-  has_more: boolean;
-  next_cursor: string | null;
-  total: number | null;
-}
-
-export interface UsersResponse {
-  data: User[];
-  meta: UsersMeta;
-}
-
-export const usersResponseSchema: JSONSchemaType<UsersResponse> = {
+export const userResponseSchema: JSONSchemaType<UserResponseDto> = {
   type: 'object',
   properties: {
-    data: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', format: 'uuid' },
-          name: { type: 'string', minLength: 1 },
-          email: { type: 'string', format: 'email' },
-          status: { type: 'string', enum: ['active', 'inactive'] },
-          read_only: { type: 'boolean' },
-          created_at: { type: 'string', format: 'date-time' },
-          updated_at: { type: 'string', format: 'date-time' },
-        },
-        required: ['id', 'name', 'email', 'status', 'read_only', 'created_at', 'updated_at'],
-        additionalProperties: false,
-      },
-    },
+    id: { type: 'string', format: 'uuid' },
+    name: { type: 'string', minLength: 1 },
+    email: { type: 'string', format: 'email' },
+    status: { type: 'string', enum: ['active', 'inactive'] },
+    read_only: { type: 'boolean' },
+    created_at: { type: 'string', format: 'date-time' },
+    updated_at: { type: 'string', format: 'date-time' },
+  },
+  required: ['id', 'name', 'email', 'status', 'read_only', 'created_at', 'updated_at'],
+  additionalProperties: false,
+};
+
+export const usersListResponseSchema: JSONSchemaType<UsersListResponseDto> = {
+  type: 'object',
+  properties: {
+    data: { type: 'array', items: userResponseSchema },
     meta: {
       type: 'object',
       properties: {
@@ -59,15 +38,23 @@ export const usersResponseSchema: JSONSchemaType<UsersResponse> = {
   additionalProperties: false,
 };
 
-const ajv = new Ajv({ allErrors: true });
-addFormats(ajv);
+const validateUser = ajv.compile(userResponseSchema);
+const validateUsersList = ajv.compile(usersListResponseSchema);
 
-const validate = ajv.compile(usersResponseSchema);
+export interface ValidationResult {
+  valid: boolean;
+  errors: string;
+}
 
-export function validateUsersResponse(data: unknown): { valid: boolean; errors: string } {
-  const valid = validate(data);
+export function validateUserResponse(data: unknown): ValidationResult {
+  const valid = validateUser(data);
+  return { valid, errors: valid ? '' : ajv.errorsText(validateUser.errors, { separator: '\n', dataVar: 'body' }) };
+}
+
+export function validateUsersResponse(data: unknown): ValidationResult {
+  const valid = validateUsersList(data);
   return {
     valid,
-    errors: valid ? '' : ajv.errorsText(validate.errors, { separator: '\n', dataVar: 'body' }),
+    errors: valid ? '' : ajv.errorsText(validateUsersList.errors, { separator: '\n', dataVar: 'body' }),
   };
 }
