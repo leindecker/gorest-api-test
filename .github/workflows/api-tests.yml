@@ -1,0 +1,83 @@
+name: API tests
+
+on:
+  # Runs on every pull request (opened, new commits, reopened) so the suite passes before merge.
+  pull_request:
+  # Every merge into master re-runs the suite and publishes the report to GitHub Pages.
+  push:
+    branches: [master]
+  # Manual run from the Actions tab (or `gh workflow run api-tests.yml`).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-tests-${{ github.event.pull_request.number || github.ref }}
+  # Superseded PR runs are cancelled; master runs always finish so every merge gets its report.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Typecheck and API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # No browser install: the suite only uses Playwright's `request` fixture.
+      - name: Run API tests
+        run: npm test
+        env:
+          GOREST_TOKEN: ${{ secrets.GOREST_TOKEN }}
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      # Pages only accepts deployments from master, so the site always shows master's latest report.
+      - name: Upload report for GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: playwright-report/
+
+  deploy-report:
+    name: Publish report to GitHub Pages
+    needs: test
+    # Runs even when tests fail: a failing report is the one worth reading.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
